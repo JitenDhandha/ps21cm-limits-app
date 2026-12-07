@@ -10,6 +10,15 @@ with open(".streamlit/config.toml", "rb") as f:
     BACKGROUND_COLOR = theme.get("backgroundColor")
     SECONDARY_BACKGROUND_COLOR = theme.get("secondaryBackgroundColor")
 
+# Theme colors to loop through
+THEMES = [
+    "#9CB080", # sage
+    "#74b2c7", # dusty blue
+    "#af9ecd", # lavender
+    "#cd95a6", # pink
+    "#d29a6c", # orange
+]
+
 # Load the intro from README.md (between the app-intro markers)
 with open("README.md") as f:
     INTRO = f.read().split("<!-- app-intro-start -->")[1].split("<!-- app-intro-end -->")[0].strip()
@@ -21,7 +30,7 @@ try:
 except (OSError, subprocess.CalledProcessError):
     LAST_UPDATED = None
 
-def apply_css():
+def apply_css(primary):
 
     def _color_to_rgba(color, alpha):
         """Convert a hex color to an rgba string with the given alpha value."""
@@ -41,17 +50,17 @@ def apply_css():
             font-size: 1.5rem;
             font-weight: 700;
             margin: 0.1rem 0 0.65rem 0;
-            color: {PRIMARY_COLOR};
+            color: {primary};
         }}
         .app-telescope-heading {{
             font-size: 1.15rem;
             font-weight: 600;
-            color: {PRIMARY_COLOR};
+            color: {primary};
             opacity: 0.75;
         }}
         section[data-testid="stSidebar"] {{
             background:
-                radial-gradient(circle at top left, {_color_to_rgba(PRIMARY_COLOR,0.15)}, transparent 60%),
+                radial-gradient(circle at top left, {_color_to_rgba(primary,0.15)}, transparent 60%),
                 linear-gradient(180deg, {BACKGROUND_COLOR} 0%, {BACKGROUND_COLOR} 100%);
             border-right: 1px solid rgba(255, 255, 255, 0.1);
         }}

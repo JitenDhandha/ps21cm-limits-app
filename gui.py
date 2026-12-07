@@ -56,24 +56,31 @@ def select_data(dataset, z_range, k_range, year_range, lowest_only=False):
         return None
     return dataset
 
+def next_theme():
+    st.session_state.theme = (st.session_state.theme + 1) % len(config.THEMES)
+
 def main():
 
     # Page configuration
     st.set_page_config(page_title="21-cm Power Spectrum Limits Plotter",
                        page_icon="📡",
                        layout='wide')
-    config.apply_css()
+    st.session_state.setdefault('theme', 0)
+    primary = config.THEMES[st.session_state.theme]
+    config.apply_css(primary)
 
-    # Title and intro
-    st.markdown(
+    # Title and intro, with a button to loop through the themes
+    title_column, theme_column = st.columns([20, 1], vertical_alignment="center")
+    title_column.markdown(
         f'''
-        <div style="padding: 0.15rem 0 0.5rem 0;">
-            <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{config.PRIMARY_COLOR}">📡 21-cm Power Spectrum Limits Plotter</div>
+        <div style="padding: 1.5rem 0 1rem 0;">
+            <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{primary}">📡 21-cm Power Spectrum Limits Plotter</div>
             <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem">by Jiten Dhandha{", last updated " + config.LAST_UPDATED if config.LAST_UPDATED else ""}</div>
         </div>
         ''',
         unsafe_allow_html=True,
     )
+    theme_column.button(":material/palette:", on_click=next_theme)
     st.markdown(f'<div style="margin-bottom: 1rem; line-height: 1.55;">\n\n{config.INTRO}\n\n</div>', unsafe_allow_html=True)
     
     # Sidebar for limit and theory selection
