@@ -223,6 +223,7 @@ def main():
             plot_type=plot_type,
             x_axis_log=x_axis_log,
             x_axis_errors=x_axis_errors,
+            show_legend="Mobi" not in st.context.headers.get("User-Agent", ""), # hidden on phones
             plot_kwargs_dict=plot_kwargs_dict
         )
         st.plotly_chart(fig, width="stretch", height="stretch")

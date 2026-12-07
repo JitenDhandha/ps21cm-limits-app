@@ -18,12 +18,14 @@ def plot(limits,
         plot_type = 'line',
         x_axis_log = False,
         x_axis_errors = True,
+        show_legend = True,
         plot_kwargs_dict = {}):
     """
     Plot multiple limits and theories on the same figure, as given (any filtering is done beforehand).
     limits: list of limit dataset objects
     theories: list of theory model objects, each at one z (x axis k) or one k (x axis z),
               drawn as filled lines underneath the limits
+    show_legend: whether to show the legend (switched off on mobile to avoid squashing the plot)
     plot_kwargs_dict: dict of dicts, keys are dataset identifiers, values are Plotly marker/line dicts
     """
     if not isinstance(limits, (list, tuple)):
@@ -64,6 +66,7 @@ def plot(limits,
             title=dict(text='Δ<sub>21</sub><sup>2</sup> [mK<sup>2</sup>]' if y_axis == 'delta_sq' else '<i>P</i><sub>21</sub> [mK<sup>2</sup> <i>h</i><sup>−3</sup> Mpc<sup>3</sup>]',
                        font=title_font),
         ),
+        showlegend=show_legend,
         legend=dict(
             font=dict(size=10),
         )
@@ -156,5 +159,5 @@ def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
     if is_theory and theory_x:
         z_or_k = f'z={data.z[0]:.2f}' if x_axis == 'k' else f'k={data.k[0][0]:.2f}'
         fig.add_trace(go.Scatter(x=theory_x, y=theory_y, mode='lines',
-                    name=f'{key} {dataset.telescope}, {z_or_k}',
+                    name=f'{key}, {dataset.telescope}, {z_or_k}',
                     line=dict(color=base_color), fill='tozeroy'))
