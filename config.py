@@ -1,3 +1,4 @@
+import subprocess
 import tomllib
 import streamlit as st
 
@@ -12,6 +13,13 @@ with open(".streamlit/config.toml", "rb") as f:
 # Load the intro from README.md (between the app-intro markers)
 with open("README.md") as f:
     INTRO = f.read().split("<!-- app-intro-start -->")[1].split("<!-- app-intro-end -->")[0].strip()
+
+# Date of the last commit on the branch, for the "last updated" line (None if git is unavailable)
+try:
+    LAST_UPDATED = subprocess.run(["git", "log", "-1", "--format=%cd", "--date=format:%d %B %Y"],
+                                  capture_output=True, text=True, check=True).stdout.strip()
+except (OSError, subprocess.CalledProcessError):
+    LAST_UPDATED = None
 
 def apply_css():
 

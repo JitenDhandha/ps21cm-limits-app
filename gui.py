@@ -69,7 +69,7 @@ def main():
         f'''
         <div style="padding: 0.15rem 0 0.5rem 0;">
             <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{config.PRIMARY_COLOR}">📡 21-cm Power Spectrum Limits Plotter</div>
-            <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem"> by Jiten Dhandha, last updated 07 December 2026</div>
+            <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem">by Jiten Dhandha{", last updated " + config.LAST_UPDATED if config.LAST_UPDATED else ""}</div>
         </div>
         ''',
         unsafe_allow_html=True,
