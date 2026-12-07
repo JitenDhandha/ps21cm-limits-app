@@ -15,7 +15,7 @@ This is an interactive tool to visualize published 21-cm power spectrum limits f
    ```bash
    streamlit run gui.py
    ```
-4. Open your web browser and navigate to `http://localhost:8501` to view the application.
+4. Open your web browser and navigate to `http://localhost:8501` (or the URL provided in the terminal) to access the application.
 
 ## Bugs and feature requests
 

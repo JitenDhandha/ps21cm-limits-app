@@ -106,7 +106,7 @@ def main():
         f'''
         <div style="padding: 0.15rem 0 0.5rem 0;">
             <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{primaryColor}">📡 21-cm Power Spectrum Limits Plotter</div>
-            <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem"> by Jiten Dhandha, last updated 25 June 2026</div>
+            <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem"> by Jiten Dhandha, last updated 07 December 2026</div>
             <div style="margin-top: 0.75rem; margin-bottom: 1rem; line-height: 1.55;">
                 An interactive tool to visualize published 21-cm power spectrum upper limits from interferometric experiments.
                 Select datasets from the sidebar and customize the plot using the options below. Hover over the data points
@@ -179,13 +179,16 @@ def main():
         with st.container(border=True):
             st.markdown('<div class="app-section-title">Theory models</div>', unsafe_allow_html=True)
             df_theories = load_theories()
+            with st.container(horizontal=True, gap="xsmall"):
+                st.markdown("Select/Deselect all")
+                select_all_theories = st.checkbox("", value=False, key="select_all_theories")
             for paper, group in df_theories.groupby('paper', sort=False):
                 with st.container(horizontal=True, gap="xsmall"):
                     st.markdown(f'<div class="app-telescope-heading">{paper}</div>', unsafe_allow_html=True)
                     select_all_paper = st.checkbox("", value=False, key=f"select_all_theory_{paper}")
                 for idx, row in group.iterrows():
                     with st.container(horizontal=True, gap="xsmall"):
-                        df_theories.at[idx, 'checkbox'] = st.checkbox(row['model'], value=select_all_paper)
+                        df_theories.at[idx, 'checkbox'] = st.checkbox(row['model'], value=select_all_theories or select_all_paper)
                         if row['doi']: # Add DOI link if available
                             st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
                                         unsafe_allow_html=True)
