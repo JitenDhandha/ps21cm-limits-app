@@ -125,67 +125,70 @@ def main():
             df_limits = load_limits()
         
         # Upload own limits
-        st.markdown('<div class="app-section-title">Upload your own data</div>', unsafe_allow_html=True)
-        uploaded_limits = st.file_uploader("For data protection, hover over info icon", type=['yaml'], 
-                                             help="""
-                                             Uploaded datasets are stored in-memory on the server for processing during your session. 
-                                             They are not saved anywhere permanently, and not accessible to any other app users. 
-                                             Only the main author (Jiten Dhandha) has access to the server logs, 
-                                             which do not display the contents of uploaded files.
-                                             """,
-                                             accept_multiple_files=True)
-        for uploaded_limit in uploaded_limits:
-            try:
-                user_limit = load_uploaded_limit(uploaded_limit)
-                user_limit_lowest = user_limit.select_lowest_delta_squared(per_z=True, per_tag=False)
-                st.success(f"Successfully loaded dataset: {user_limit.author}{user_limit.year}")
-                df_limits = pd.concat([
-                    df_limits,
-                    pd.DataFrame([{
-                        'fname': f"{user_limit.author}{user_limit.year}" if 'HERA' not in user_limit.author else f'HERA{user_limit.year}',
-                        'telescope': user_limit.telescope,
-                        'year': user_limit.year,
-                        'doi': user_limit.doi,
-                        'limit_raw': user_limit,
-                        'limit_lowest': user_limit_lowest,
-                        'checkbox': None
-                    }])
-                ])
-            except Exception as e:
-                st.error(f"Failed to load dataset: {e}")
+        with st.container(border=True):
+            st.markdown('<div class="app-section-title">Upload your own data</div>', unsafe_allow_html=True)
+            uploaded_limits = st.file_uploader("For data protection, hover over info icon", type=['yaml'], 
+                                                 help="""
+                                                 Uploaded datasets are stored in-memory on the server for processing during your session. 
+                                                 They are not saved anywhere permanently, and not accessible to any other app users. 
+                                                 Only the main author (Jiten Dhandha) has access to the server logs, 
+                                                 which do not display the contents of uploaded files.
+                                                 """,
+                                                 accept_multiple_files=True)
+            for uploaded_limit in uploaded_limits:
+                try:
+                    user_limit = load_uploaded_limit(uploaded_limit)
+                    user_limit_lowest = user_limit.select_lowest_delta_squared(per_z=True, per_tag=False)
+                    st.success(f"Successfully loaded dataset: {user_limit.author}{user_limit.year}")
+                    df_limits = pd.concat([
+                        df_limits,
+                        pd.DataFrame([{
+                            'fname': f"{user_limit.author}{user_limit.year}" if 'HERA' not in user_limit.author else f'HERA{user_limit.year}',
+                            'telescope': user_limit.telescope,
+                            'year': user_limit.year,
+                            'doi': user_limit.doi,
+                            'limit_raw': user_limit,
+                            'limit_lowest': user_limit_lowest,
+                            'checkbox': None
+                        }])
+                    ])
+                except Exception as e:
+                    st.error(f"Failed to load dataset: {e}")
                 
         # Sort limits by telescope and year
         df_limits = df_limits.sort_values(by=['telescope', 'year']).reset_index(drop=True)
 
         # Limit selection checkboxes, grouped by telescope
-        st.markdown('<div class="app-section-title">Observational limits</div>', unsafe_allow_html=True)
-        with st.container(horizontal=True, gap="xsmall"):
-            st.markdown("Select/Deselect all")
-            select_all = st.checkbox("", value=False, key="select_all")
-        for telescope, group in df_limits.groupby('telescope', sort=False):
+        with st.container(border=True):
+            st.markdown('<div class="app-section-title">Observational limits</div>', unsafe_allow_html=True)
             with st.container(horizontal=True, gap="xsmall"):
-                st.markdown(f'<div class="app-telescope-heading">{telescope}</div>', unsafe_allow_html=True)
-                select_all_telescope = st.checkbox("", value=False, key=f"select_all_{telescope}")
-            for idx, row in group.iterrows():
+                st.markdown("Select/Deselect all")
+                select_all = st.checkbox("", value=False, key="select_all")
+            for telescope, group in df_limits.groupby('telescope', sort=False):
                 with st.container(horizontal=True, gap="xsmall"):
-                    df_limits.at[idx, 'checkbox'] = st.checkbox(row['fname'], value=select_all or select_all_telescope)
-                    if row['doi']: # Add DOI link if available
-                        st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
-                                    unsafe_allow_html=True)
+                    st.markdown(f'<div class="app-telescope-heading">{telescope}</div>', unsafe_allow_html=True)
+                    select_all_telescope = st.checkbox("", value=False, key=f"select_all_{telescope}")
+                for idx, row in group.iterrows():
+                    with st.container(horizontal=True, gap="xsmall"):
+                        df_limits.at[idx, 'checkbox'] = st.checkbox(row['fname'], value=select_all or select_all_telescope)
+                        if row['doi']: # Add DOI link if available
+                            st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
+                                        unsafe_allow_html=True)
 
         # Theory model selection checkboxes, grouped by paper
-        st.markdown('<div class="app-section-title">Theory models</div>', unsafe_allow_html=True)
-        df_theories = load_theories()
-        for paper, group in df_theories.groupby('paper', sort=False):
-            with st.container(horizontal=True, gap="xsmall"):
-                st.markdown(f'<div class="app-telescope-heading">{paper}</div>', unsafe_allow_html=True)
-                select_all_paper = st.checkbox("", value=False, key=f"select_all_theory_{paper}")
-            for idx, row in group.iterrows():
+        with st.container(border=True):
+            st.markdown('<div class="app-section-title">Theory models</div>', unsafe_allow_html=True)
+            df_theories = load_theories()
+            for paper, group in df_theories.groupby('paper', sort=False):
                 with st.container(horizontal=True, gap="xsmall"):
-                    df_theories.at[idx, 'checkbox'] = st.checkbox(row['model'], value=select_all_paper)
-                    if row['doi']: # Add DOI link if available
-                        st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
-                                    unsafe_allow_html=True)
+                    st.markdown(f'<div class="app-telescope-heading">{paper}</div>', unsafe_allow_html=True)
+                    select_all_paper = st.checkbox("", value=False, key=f"select_all_theory_{paper}")
+                for idx, row in group.iterrows():
+                    with st.container(horizontal=True, gap="xsmall"):
+                        df_theories.at[idx, 'checkbox'] = st.checkbox(row['model'], value=select_all_paper)
+                        if row['doi']: # Add DOI link if available
+                            st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
+                                        unsafe_allow_html=True)
         selected_theories = [row['dataset'] for idx, row in df_theories.iterrows() if row['checkbox']]
 
     # Two columns: left for options, right for plot
