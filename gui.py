@@ -4,7 +4,7 @@ import streamlit as st
 import pandas as pd
 import plot
 import eor_limits
-from config import apply_css, primaryColor
+import config
 
 @st.cache_data
 def load_limits():
@@ -62,23 +62,19 @@ def main():
     st.set_page_config(page_title="21-cm Power Spectrum Limits Plotter",
                        page_icon="📡",
                        layout='wide')
+    config.apply_css()
 
-    apply_css()
-    
+    # Title and intro
     st.markdown(
         f'''
         <div style="padding: 0.15rem 0 0.5rem 0;">
-            <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{primaryColor}">📡 21-cm Power Spectrum Limits Plotter</div>
+            <div style="font-size: 3rem; font-weight: 800; line-height: 1.05; color:{config.PRIMARY_COLOR}">📡 21-cm Power Spectrum Limits Plotter</div>
             <div style="font-size: 0.95rem; opacity: 0.75; margin-top: 0.35rem"> by Jiten Dhandha, last updated 07 December 2026</div>
-            <div style="margin-top: 0.75rem; margin-bottom: 1rem; line-height: 1.55;">
-                An interactive tool to visualize published 21-cm power spectrum upper limits from interferometric experiments.
-                Select datasets from the sidebar and customize the plot using the options below. Hover over the data points
-                for more info, click on legend items to toggle visibility, and double-click to isolate a dataset.
-            </div>
         </div>
         ''',
         unsafe_allow_html=True,
     )
+    st.markdown(f'<div style="margin-bottom: 1rem; line-height: 1.55;">\n\n{config.INTRO}\n\n</div>', unsafe_allow_html=True)
     
     # Sidebar for limit and theory selection
     with st.sidebar:

@@ -4,10 +4,14 @@ import streamlit as st
 # Load from .streamlit/config.toml
 with open(".streamlit/config.toml", "rb") as f:
     theme = tomllib.load(f)['theme']
-    primaryColor = theme.get("primaryColor")
-    textColor = theme.get("textColor")
-    backgroundColor = theme.get("backgroundColor")
-    secondaryBackgroundColor = theme.get("secondaryBackgroundColor")
+    PRIMARY_COLOR = theme.get("primaryColor")
+    TEXT_COLOR = theme.get("textColor")
+    BACKGROUND_COLOR = theme.get("backgroundColor")
+    SECONDARY_BACKGROUND_COLOR = theme.get("secondaryBackgroundColor")
+
+# Load the intro from README.md (between the app-intro markers)
+with open("README.md") as f:
+    INTRO = f.read().split("<!-- app-intro-start -->")[1].split("<!-- app-intro-end -->")[0].strip()
 
 def apply_css():
 
@@ -29,18 +33,18 @@ def apply_css():
             font-size: 1.5rem;
             font-weight: 700;
             margin: 0.1rem 0 0.65rem 0;
-            color: {primaryColor};
+            color: {PRIMARY_COLOR};
         }}
         .app-telescope-heading {{
             font-size: 1.15rem;
             font-weight: 600;
-            color: {primaryColor};
+            color: {PRIMARY_COLOR};
             opacity: 0.75;
         }}
         section[data-testid="stSidebar"] {{
             background:
-                radial-gradient(circle at top left, {_color_to_rgba(primaryColor,0.15)}, transparent 60%),
-                linear-gradient(180deg, {backgroundColor} 0%, {backgroundColor} 100%);
+                radial-gradient(circle at top left, {_color_to_rgba(PRIMARY_COLOR,0.15)}, transparent 60%),
+                linear-gradient(180deg, {BACKGROUND_COLOR} 0%, {BACKGROUND_COLOR} 100%);
             border-right: 1px solid rgba(255, 255, 255, 0.1);
         }}
         </style>
