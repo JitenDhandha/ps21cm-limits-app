@@ -15,20 +15,15 @@ def plot(limits,
         theories = [],
         x_axis = 'k',
         y_axis = 'delta_sq',
-        theory_z = 8.0,
-        theory_k = 0.25,
         plot_type = 'line',
         x_axis_log = False,
         x_axis_errors = True,
-        z_range = None,
-        k_range = None,
-        year_range = None,
         plot_kwargs_dict = {}):
     """
-    Plot multiple limits and theories on the same figure.
+    Plot multiple limits and theories on the same figure, as given (any filtering is done beforehand).
     limits: list of limit dataset objects
-    theories: list of theory model objects, drawn as filled lines underneath the limits
-    theory_z, theory_k: theories are shown at the z closest to theory_z (x axis k), or the k closest to theory_k (x axis z)
+    theories: list of theory model objects, each at one z (x axis k) or one k (x axis z),
+              drawn as filled lines underneath the limits
     plot_kwargs_dict: dict of dicts, keys are dataset identifiers, values are Plotly marker/line dicts
     """
     if not isinstance(limits, (list, tuple)):
@@ -49,15 +44,13 @@ def plot(limits,
     
     # Loop over theories first, so they are drawn underneath the limits
     for idx, theory in enumerate(theories):
-        theory = theory.select_closest_z(theory_z) if x_axis == 'k' else theory.select_closest_k(theory_k)
         _plot_dataset(fig, theory, idx, theory_colors, plot_kwargs_dict, plot_type,
-                      x_axis, x_axis_errors, y_axis, z_range, k_range, year_range,
-                      is_theory=True)
+                      x_axis, x_axis_errors, y_axis, is_theory=True)
 
     # Loop over limits
     for idx, limit in enumerate(limits):
         _plot_dataset(fig, limit, idx, base_colors, plot_kwargs_dict, plot_type,
-                      x_axis, x_axis_errors, y_axis, z_range, k_range, year_range)
+                      x_axis, x_axis_errors, y_axis)
     
     fig.update_layout(
         xaxis = dict(
@@ -75,8 +68,7 @@ def plot(limits,
     return fig
 
 def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
-                  x_axis, x_axis_errors, y_axis, z_range, k_range, year_range,
-                  is_theory=False):
+                  x_axis, x_axis_errors, y_axis, is_theory=False):
     """
     Add a dataset to the figure, with one trace per redshift.
     Theories (is_theory=True) are instead joined into one line, with the area underneath filled.
@@ -108,26 +100,7 @@ def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
         k_upper_vals = data.k_lower[iz] if data.k_lower is not None else None
         k_lower_vals = data.k_upper[iz] if data.k_upper is not None else None
         z_tag_val = f'({data.z_tags[iz]})' if data.z_tags is not None else ""
-        
-        # Apply z range filter
-        if z_range is not None and (z_vals[0] < z_range[0] or z_vals[0] > z_range[1]):
-            continue
-        # Apply year range filter
-        if year_range is not None and (dataset.year is not None) and (dataset.year < year_range[0] or dataset.year > year_range[1]):
-            continue
-        # Apply k range filter
-        if k_range is not None:
-            k_mask = (k_vals >= k_range[0]) & (k_vals <= k_range[1])
-            if not np.any(k_mask):
-                continue
-            k_vals = np.where(k_mask, k_vals, np.nan)
-            k_upper_vals = np.where(k_mask, k_upper_vals, np.nan) if k_upper_vals is not None else None
-            k_lower_vals = np.where(k_mask, k_lower_vals, np.nan) if k_lower_vals is not None else None
-            z_vals = np.where(k_mask, z_vals, np.nan)
-            z_lower_vals = np.where(k_mask, z_lower_vals, np.nan) if z_lower_vals is not None else None
-            z_upper_vals = np.where(k_mask, z_upper_vals, np.nan) if z_upper_vals is not None else None
-            y = np.where(k_mask, y, np.nan)
-        
+
         # Check what the x axis is
         if x_axis == 'k':
             x = k_vals

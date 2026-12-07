@@ -57,15 +57,13 @@ def _apply_css():
 def load_limits():
     list_limits = []
     for name in eor_limits.KNOWN_LIMITS:
-        draw = eor_limits.load_limit_data(name)
-        dlowest = draw.select_lowest_delta_squared(per_z=True, per_tag=False)
+        limit = eor_limits.load_limit_data(name)
         list_limits.append({
-            'fname': f"{draw.author}{draw.year}" if 'HERA' not in draw.author else f'HERA{draw.year}',
-            'telescope': draw.telescope,
-            'year': draw.year,
-            'doi': draw.doi,
-            'limit_raw': draw,
-            'limit_lowest': dlowest,
+            'fname': f"{limit.author}{limit.year}" if 'HERA' not in limit.author else f'HERA{limit.year}',
+            'telescope': limit.telescope,
+            'year': limit.year,
+            'doi': limit.doi,
+            'limit': limit,
             'checkbox': None
         })
     df_limits = pd.DataFrame(list_limits)
@@ -92,6 +90,17 @@ def load_uploaded_limit(uploaded_file):
         path = Path(tmp_dir) / Path(uploaded_file.name).name
         path.write_bytes(uploaded_file.getvalue())
         return eor_limits.load_limit_data(path)
+
+def select_data(dataset, z_range, k_range, year_range, lowest_only=False):
+    if dataset.year is not None and not year_range[0] <= dataset.year <= year_range[1]:
+        return None
+    try:
+        dataset = dataset.select_z_range(*z_range).select_k_range(*k_range)
+        if lowest_only:
+            dataset = dataset.select_lowest_delta_squared(per_z=True, per_tag=False)
+    except ValueError: # nothing inside the ranges, or no lowest value (all NaN)
+        return None
+    return dataset
 
 def main():
 
@@ -138,7 +147,6 @@ def main():
             for uploaded_limit in uploaded_limits:
                 try:
                     user_limit = load_uploaded_limit(uploaded_limit)
-                    user_limit_lowest = user_limit.select_lowest_delta_squared(per_z=True, per_tag=False)
                     st.success(f"Successfully loaded dataset: {user_limit.author}{user_limit.year}")
                     df_limits = pd.concat([
                         df_limits,
@@ -147,8 +155,7 @@ def main():
                             'telescope': user_limit.telescope,
                             'year': user_limit.year,
                             'doi': user_limit.doi,
-                            'limit_raw': user_limit,
-                            'limit_lowest': user_limit_lowest,
+                            'limit': user_limit,
                             'checkbox': None
                         }])
                     ])
@@ -242,22 +249,29 @@ def main():
             st.warning(f"Invalid plot_kwargs_dict: {e}")
             plot_kwargs_dict = {}
     
+    # Cut the ticked limits down to what is plotted (None if unticked or nothing is left)
+    k_range = (10**log_k_range[0], 10**log_k_range[1])
+    df_limits['plotted'] = [select_data(row['limit'], z_range, k_range, year_range, lowest_only) if row['checkbox'] else None
+                            for idx, row in df_limits.iterrows()]
+    limits = [limit for limit in df_limits['plotted'] if limit is not None]
+
+    # Cut the ticked theories to one redshift (x axis k) or one k (x axis z), then to the ranges
+    theories = [select_data(theory.select_closest_z(theory_z) if x_axis == 'k' else theory.select_closest_k(theory_k),
+                            z_range, k_range, year_range)
+                for theory in selected_theories]
+    theories = [theory for theory in theories if theory is not None]
+
     # Plot area
     with cont_plot:
         st.markdown('<div class="app-section-title">Plot area</div>', unsafe_allow_html=True)
         fig = plot.plot(
-            [row['limit_lowest' if lowest_only else 'limit_raw'] for idx, row in df_limits.iterrows() if row['checkbox']],
-            theories=selected_theories,
+            limits,
+            theories=theories,
             x_axis=x_axis,
             y_axis=y_axis,
-            theory_z=theory_z,
-            theory_k=theory_k,
             plot_type=plot_type,
             x_axis_log=x_axis_log,
             x_axis_errors=x_axis_errors,
-            z_range=z_range,
-            k_range=(10**log_k_range[0], 10**log_k_range[1]),
-            year_range=year_range,
             plot_kwargs_dict=plot_kwargs_dict
         )
         st.plotly_chart(fig, width="stretch", height="stretch")
@@ -265,9 +279,9 @@ def main():
     # Show raw data
     with st.expander("Show raw data of selected datasets"):
         for idx, row in df_limits.iterrows():
-            if row['checkbox']:
+            if row['plotted'] is not None:
                 st.markdown(f'<div class="app-telescope-heading">{row["fname"]}</div>', unsafe_allow_html=True)
-                st.dataframe(row['limit_lowest' if lowest_only else 'limit_raw'].data.as_pandas_df())
+                st.dataframe(row['plotted'].data.as_pandas_df())
             
         
 if __name__ == "__main__":
