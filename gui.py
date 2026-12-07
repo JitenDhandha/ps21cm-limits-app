@@ -54,25 +54,40 @@ def _apply_css():
     )
 
 @st.cache_data
-def load_datasets():
-    list_datasets = []
+def load_limits():
+    list_limits = []
     for name in eor_limits.KNOWN_LIMITS:
         draw = eor_limits.load_limit_data(name)
         dlowest = draw.select_lowest_delta_squared(per_z=True, per_tag=False)
-        list_datasets.append({
+        list_limits.append({
             'fname': f"{draw.author}{draw.year}" if 'HERA' not in draw.author else f'HERA{draw.year}',
             'telescope': draw.telescope,
             'year': draw.year,
             'doi': draw.doi,
-            'dataset_raw': draw,
-            'dataset_lowest': dlowest,
+            'limit_raw': draw,
+            'limit_lowest': dlowest,
             'checkbox': None
         })
-    df_datasets = pd.DataFrame(list_datasets)
-    return df_datasets
+    df_limits = pd.DataFrame(list_limits)
+    return df_limits
 
-def load_uploaded_dataset(uploaded_file):
-    # eor_limits loads datasets from files, so write the upload to a temporary one
+@st.cache_data
+def load_theories():
+    list_theories = []
+    for name in eor_limits.KNOWN_THEORIES:
+        theory = eor_limits.load_theory_model(name)
+        list_theories.append({
+            'paper': f"{theory.author} {theory.year}",
+            'model': theory.telescope,
+            'doi': theory.doi,
+            'dataset': theory,
+            'checkbox': None
+        })
+    df_theories = pd.DataFrame(list_theories)
+    return df_theories
+
+def load_uploaded_limit(uploaded_file):
+    # eor_limits loads limits from files, so write the upload to a temporary one
     with tempfile.TemporaryDirectory() as tmp_dir:
         path = Path(tmp_dir) / Path(uploaded_file.name).name
         path.write_bytes(uploaded_file.getvalue())
@@ -102,16 +117,16 @@ def main():
         unsafe_allow_html=True,
     )
     
-    # Sidebar for dataset selection
+    # Sidebar for limit and theory selection
     with st.sidebar:
         
-        # Load existing datasets
-        if 'df_datasets' not in st.session_state:
-            df_datasets = load_datasets()
+        # Load existing limits
+        if 'df_limits' not in st.session_state:
+            df_limits = load_limits()
         
-        # Upload own dataset
+        # Upload own limits
         st.markdown('<div class="app-section-title">Upload your own data</div>', unsafe_allow_html=True)
-        uploaded_datasets = st.file_uploader("For data protection, hover over info icon", type=['yaml'], 
+        uploaded_limits = st.file_uploader("For data protection, hover over info icon", type=['yaml'], 
                                              help="""
                                              Uploaded datasets are stored in-memory on the server for processing during your session. 
                                              They are not saved anywhere permanently, and not accessible to any other app users. 
@@ -119,48 +134,60 @@ def main():
                                              which do not display the contents of uploaded files.
                                              """,
                                              accept_multiple_files=True)
-        for uploaded_dataset in uploaded_datasets:
+        for uploaded_limit in uploaded_limits:
             try:
-                user_dataset = load_uploaded_dataset(uploaded_dataset)
-                user_dataset_lowest = user_dataset.select_lowest_delta_squared(per_z=True, per_tag=False)
-                st.success(f"Successfully loaded dataset: {user_dataset.author}{user_dataset.year}")
-                df_datasets = pd.concat([
-                    df_datasets,
+                user_limit = load_uploaded_limit(uploaded_limit)
+                user_limit_lowest = user_limit.select_lowest_delta_squared(per_z=True, per_tag=False)
+                st.success(f"Successfully loaded dataset: {user_limit.author}{user_limit.year}")
+                df_limits = pd.concat([
+                    df_limits,
                     pd.DataFrame([{
-                        'fname': f"{user_dataset.author}{user_dataset.year}" if 'HERA' not in user_dataset.author else f'HERA{user_dataset.year}',
-                        'telescope': user_dataset.telescope,
-                        'year': user_dataset.year,
-                        'doi': user_dataset.doi,
-                        'dataset_raw': user_dataset,
-                        'dataset_lowest': user_dataset_lowest,
+                        'fname': f"{user_limit.author}{user_limit.year}" if 'HERA' not in user_limit.author else f'HERA{user_limit.year}',
+                        'telescope': user_limit.telescope,
+                        'year': user_limit.year,
+                        'doi': user_limit.doi,
+                        'limit_raw': user_limit,
+                        'limit_lowest': user_limit_lowest,
                         'checkbox': None
                     }])
                 ])
             except Exception as e:
                 st.error(f"Failed to load dataset: {e}")
                 
-        # Sort datasets by telescope and year
-        df_datasets = df_datasets.sort_values(by=['telescope', 'year']).reset_index(drop=True)
+        # Sort limits by telescope and year
+        df_limits = df_limits.sort_values(by=['telescope', 'year']).reset_index(drop=True)
 
-        # Dataset selection checkboxes
-        st.markdown('<div class="app-section-title">Select datasets</div>', unsafe_allow_html=True)
+        # Limit selection checkboxes, grouped by telescope
+        st.markdown('<div class="app-section-title">Observational limits</div>', unsafe_allow_html=True)
         with st.container(horizontal=True, gap="xsmall"):
             st.markdown("Select/Deselect all")
             select_all = st.checkbox("", value=False, key="select_all")
-        select_all_telescope = {}
-        for idx, row in df_datasets.iterrows():
-            if idx == 1 or df_datasets.iloc[idx]['telescope'] != df_datasets.iloc[idx-1]['telescope']:
-                with st.container(horizontal=True, gap="xsmall"):
-                    telescope_name = df_datasets.iloc[idx]['telescope']
-                    st.markdown(f'<div class="app-telescope-heading">{telescope_name}</div>', unsafe_allow_html=True)
-                    select_all_telescope[telescope_name] = st.checkbox(f"", value=False, key=f"select_all_{telescope_name}")
+        for telescope, group in df_limits.groupby('telescope', sort=False):
             with st.container(horizontal=True, gap="xsmall"):
-                df_datasets.at[idx, 'checkbox'] = st.checkbox(row['fname'], 
-                                                value=select_all or select_all_telescope[row['telescope']])
-                if row['doi']: # Add DOI link if available
-                    st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>", 
-                                unsafe_allow_html=True)
-    
+                st.markdown(f'<div class="app-telescope-heading">{telescope}</div>', unsafe_allow_html=True)
+                select_all_telescope = st.checkbox("", value=False, key=f"select_all_{telescope}")
+            for idx, row in group.iterrows():
+                with st.container(horizontal=True, gap="xsmall"):
+                    df_limits.at[idx, 'checkbox'] = st.checkbox(row['fname'], value=select_all or select_all_telescope)
+                    if row['doi']: # Add DOI link if available
+                        st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
+                                    unsafe_allow_html=True)
+
+        # Theory model selection checkboxes, grouped by paper
+        st.markdown('<div class="app-section-title">Theory models</div>', unsafe_allow_html=True)
+        df_theories = load_theories()
+        for paper, group in df_theories.groupby('paper', sort=False):
+            with st.container(horizontal=True, gap="xsmall"):
+                st.markdown(f'<div class="app-telescope-heading">{paper}</div>', unsafe_allow_html=True)
+                select_all_paper = st.checkbox("", value=False, key=f"select_all_theory_{paper}")
+            for idx, row in group.iterrows():
+                with st.container(horizontal=True, gap="xsmall"):
+                    df_theories.at[idx, 'checkbox'] = st.checkbox(row['model'], value=select_all_paper)
+                    if row['doi']: # Add DOI link if available
+                        st.markdown(f"<a href='https://doi.org/{row['doi']}' target='_blank' style='text-decoration: none;'>🔗</a>",
+                                    unsafe_allow_html=True)
+        selected_theories = [row['dataset'] for idx, row in df_theories.iterrows() if row['checkbox']]
+
     # Two columns: left for options, right for plot
     columns = st.columns([1,3])
     bottom_left_cell = columns[0].container(border=True, height="stretch", vertical_alignment="center")
@@ -190,7 +217,13 @@ def main():
         z_range = st.slider("$z$ range", min_value=5.0, max_value=30.0, value=(5.0,30.0), step=0.1)
         log_k_range = st.slider("$\log(k)$ range", min_value=-3.0, max_value=2.0, value=(-3.0,2.0), step=0.1)
         year_range = st.slider("Year range", min_value=2010, max_value=2030, value=(2010,2030), step=1)
-        
+        # Theories are shown at one redshift when plotted against k, and at one k against z
+        theory_z, theory_k = 8.0, 0.25
+        if selected_theories and x_axis == 'k':
+            theory_z = st.slider("Theory redshift $z$", min_value=5.0, max_value=30.0, value=theory_z, step=0.1)
+        elif selected_theories and x_axis == 'z':
+            theory_k = st.slider("Theory $k$ ($h$/Mpc)", min_value=0.05, max_value=1.0, value=theory_k, step=0.01)
+
     # Custom plot kwargs (needed first for plot_kwargs_dict to be defined)
     with st.expander("Customize plot appearance"):
         st.markdown("Provide a Python dictionary to customize the appearance of each dataset. \
@@ -207,12 +240,15 @@ def main():
     with cont_plot:
         st.markdown('<div class="app-section-title">Plot area</div>', unsafe_allow_html=True)
         fig = plot.plot(
-            [row['dataset_lowest' if lowest_only else 'dataset_raw'] for idx, row in df_datasets.iterrows() if row['checkbox']],
-            plot_type=plot_type,
+            [row['limit_lowest' if lowest_only else 'limit_raw'] for idx, row in df_limits.iterrows() if row['checkbox']],
+            theories=selected_theories,
             x_axis=x_axis,
+            y_axis=y_axis,
+            theory_z=theory_z,
+            theory_k=theory_k,
+            plot_type=plot_type,
             x_axis_log=x_axis_log,
             x_axis_errors=x_axis_errors,
-            y_axis=y_axis,
             z_range=z_range,
             k_range=(10**log_k_range[0], 10**log_k_range[1]),
             year_range=year_range,
@@ -222,10 +258,10 @@ def main():
 
     # Show raw data
     with st.expander("Show raw data of selected datasets"):
-        for idx, row in df_datasets.iterrows():
+        for idx, row in df_limits.iterrows():
             if row['checkbox']:
                 st.markdown(f'<div class="app-telescope-heading">{row["fname"]}</div>', unsafe_allow_html=True)
-                st.dataframe(row['dataset_lowest' if lowest_only else 'dataset_raw'].data.as_pandas_df())
+                st.dataframe(row['limit_lowest' if lowest_only else 'limit_raw'].data.as_pandas_df())
             
         
 if __name__ == "__main__":
