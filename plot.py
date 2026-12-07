@@ -2,15 +2,51 @@ import numpy as np
 import matplotlib as mpl
 import plotly.express as px
 import plotly.graph_objects as go
+import eor_limits
 
-def _gradient_colors(base_color, n):
-    rgb = np.array(mpl.colors.to_rgb(base_color))
+KNOWN_LIMITS = sorted((eor_limits.load_limit_data(name) for name in eor_limits.KNOWN_LIMITS),
+                key=lambda limit: (limit.telescope, limit.year, limit.author))
+KNOWN_THEORIES = [eor_limits.load_theory_model(name) for name in eor_limits.KNOWN_THEORIES]
+TELESCOPE_MARKERS = {
+    'AARTFAAC': 'triangle-down',
+    'GMRT': 'star',
+    'HERA': 'hexagon',
+    'LOFAR': 'circle',
+    'MWA': 'square',
+    'NenuFAR': 'cross',
+    'OVRO-LWA': 'pentagon',
+    'PAPER': 'diamond',
+}
+LIMIT_COLORS = px.colors.qualitative.Vivid
+THEORY_COLORS = px.colors.qualitative.Bold
+
+def _gradient_colors(base_color, n, light=1.5, dark=0.5):
+    rgb = np.array(px.colors.unlabel_rgb(base_color)) / 255 if base_color.startswith('rgb') else np.array(mpl.colors.to_rgb(base_color))
     # Generate gradient factors (light=1 → base=0)
-    factors = np.linspace(1.5, 0.5, n) # lighter to darker
+    factors = np.linspace(light, dark, n) if n > 1 else [1] # lighter to darker
     return [f'rgb({int(255*min(1, rgb[0]*f))}, {int(255*min(1, rgb[1]*f))}, {int(255*min(1, rgb[2]*f))})' for f in factors]
 
-# Main plotting function for 21-cm power spectrum limits using Plotly
+def get_limit_color(limit):
 
+    telescope = limit.telescope
+    datasets = [known_limit.key for known_limit in KNOWN_LIMITS if known_limit.telescope == telescope]
+    position = datasets.index(limit.key) if limit.key in datasets else len(datasets)
+    color = LIMIT_COLORS[position % len(LIMIT_COLORS)]
+
+    return color
+
+def get_theory_color(theory):
+
+    paper = (theory.author, theory.year)
+    models = [known_theory.key for known_theory in KNOWN_THEORIES if (known_theory.author, known_theory.year) == paper]
+    position = models.index(theory.key)
+    papers = list(dict.fromkeys((known_theory.author, known_theory.year) for known_theory in KNOWN_THEORIES))
+    paper_color = THEORY_COLORS[papers.index(paper) % len(THEORY_COLORS)]
+    color = _gradient_colors(paper_color, len(models), light=1.3, dark=0.7)[position]
+
+    return color
+
+# Main plotting function for 21-cm power spectrum limits using Plotly
 def plot(limits,
         theories = [],
         x_axis = 'k',
@@ -35,23 +71,20 @@ def plot(limits,
     else:
         # Ensure all limits have an entry
         for limit in limits:
-            key = f'{limit.author}{limit.year}' if 'HERA' not in limit.author else f'HERA{limit.year}'
-            if key not in plot_kwargs_dict:
-                plot_kwargs_dict[key] = {}
+            if limit.key not in plot_kwargs_dict:
+                plot_kwargs_dict[limit.key] = {}
 
     # Make square figure
     fig = go.Figure()
-    base_colors = px.colors.qualitative.Plotly
-    theory_colors = px.colors.qualitative.Dark24
-    
+
     # Loop over theories first, so they are drawn underneath the limits
-    for idx, theory in enumerate(theories):
-        _plot_dataset(fig, theory, idx, theory_colors, plot_kwargs_dict, plot_type,
+    for theory in theories:
+        _plot_dataset(fig, theory, get_theory_color(theory), plot_kwargs_dict, plot_type,
                       x_axis, x_axis_errors, y_axis, is_theory=True)
 
     # Loop over limits
-    for idx, limit in enumerate(limits):
-        _plot_dataset(fig, limit, idx, base_colors, plot_kwargs_dict, plot_type,
+    for limit in limits:
+        _plot_dataset(fig, limit, get_limit_color(limit), plot_kwargs_dict, plot_type,
                       x_axis, x_axis_errors, y_axis)
     
     # Axis titles use Plotly's HTML formatting with a serif font, to look like LaTeX
@@ -71,12 +104,13 @@ def plot(limits,
             font=dict(size=10),
         )
     )
+    fig.for_each_trace(lambda trace: trace.update(hovertemplate='(%{x}, %{y})  <span style="color:' + trace.line.color + '">%{fullData.name}</span><extra></extra>'))
     return fig
 
-def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
+def _plot_dataset(fig, dataset, color, plot_kwargs_dict, plot_type,
                   x_axis, x_axis_errors, y_axis, is_theory=False):
     """
-    Add a dataset to the figure, with one trace per redshift.
+    Add a dataset to the figure, with one trace per redshift, shaded from the given color.
     Theories (is_theory=True) are instead joined into one line, with the area underneath filled.
     """
     
@@ -84,15 +118,17 @@ def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
     data = dataset.data
     y_arr = data.delta_squared
     
-    # Plotting parameters 
-    key = f'{dataset.author}{dataset.year}' if 'HERA' not in dataset.author else f'HERA{dataset.year}'
+    # Plotting parameters
+    key = dataset.key
     kwargs = plot_kwargs_dict.get(key, {})
-    base_color = kwargs.get('color', base_colors[idx % len(base_colors)]) # default color
-    color_gradient = _gradient_colors(base_color, len(data.z))
+    color = kwargs.get('color', color) # default color
+    color_gradient = _gradient_colors(color, len(data.z))
+    marker_kwargs = kwargs.get('marker', dict(symbol=TELESCOPE_MARKERS.get(dataset.telescope, 'triangle-down'),size=8,)) # default marker
+    line_kwargs = kwargs.get('line', dict(shape='linear')) # default line
     theory_x, theory_y = [], []
     
-    # Loop over redshifts
-    for iz in range(len(data.z)):
+    # Loop over redshifts, from low to high z
+    for i, iz in enumerate(np.argsort(data.z, kind='stable')):
         
         # Get data for this redshift
         if y_axis == 'delta_sq':
@@ -126,11 +162,8 @@ def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
             error_x = None
             
         # Plotting label and style
-        color = color_gradient[iz]
-        marker_kwargs = kwargs.get('marker', dict(symbol='triangle-down',size=8,)) # default marker
-        line_kwargs = kwargs.get('line', dict(shape='linear')) # default line
-        marker_kwargs['color'] = color # color set separately
-        line_kwargs['color'] = color # color set separately
+        marker_kwargs['color'] = color_gradient[i] # color set separately
+        line_kwargs['color'] = color_gradient[i] # color set separately
         label = f'{key}, z={z_vals[0]} {z_tag_val}'
         
         # Plot type
@@ -159,5 +192,5 @@ def _plot_dataset(fig, dataset, idx, base_colors, plot_kwargs_dict, plot_type,
     if is_theory and theory_x:
         z_or_k = f'z={data.z[0]:.2f}' if x_axis == 'k' else f'k={data.k[0][0]:.2f}'
         fig.add_trace(go.Scatter(x=theory_x, y=theory_y, mode='lines',
-                    name=f'{key}, {dataset.telescope}, {z_or_k}',
-                    line=dict(color=base_color), fill='tozeroy'))
+                    name=f'{dataset.author}{dataset.year}, {dataset.telescope}, {z_or_k}',
+                    line=dict(color=color), fill='tozeroy'))
