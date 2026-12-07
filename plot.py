@@ -52,14 +52,17 @@ def plot(limits,
         _plot_dataset(fig, limit, idx, base_colors, plot_kwargs_dict, plot_type,
                       x_axis, x_axis_errors, y_axis)
     
+    # Axis titles use Plotly's HTML formatting with a serif font, to look like LaTeX
+    title_font = dict(family='Times New Roman, Times, serif', size=16)
     fig.update_layout(
         xaxis = dict(
-            type='log' if x_axis_log else 'linear', exponentformat='e',
-            title='k [h/Mpc]' if x_axis == 'k' else 'Redshift z',
+            type='log' if x_axis_log else 'linear', exponentformat='power', dtick=1 if x_axis_log else None, # one tick per decade on log axes
+            title=dict(text='<i>k</i> [<i>h</i> Mpc<sup>−1</sup>]' if x_axis == 'k' else 'Redshift <i>z</i>', font=title_font),
         ),
         yaxis = dict(
-            type='log', exponentformat='e',
-            title='Δ² [mK²]' if y_axis == 'delta_sq' else 'P(k) [mK²/(h/Mpc)³]',
+            type='log', exponentformat='power', dtick=1,
+            title=dict(text='Δ<sub>21</sub><sup>2</sup> [mK<sup>2</sup>]' if y_axis == 'delta_sq' else '<i>P</i><sub>21</sub> [mK<sup>2</sup> <i>h</i><sup>−3</sup> Mpc<sup>3</sup>]',
+                       font=title_font),
         ),
         legend=dict(
             font=dict(size=10),
