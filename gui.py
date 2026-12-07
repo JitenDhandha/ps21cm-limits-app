@@ -66,7 +66,8 @@ def load_limits():
             'limit': limit,
             'checkbox': None
         })
-    df_limits = pd.DataFrame(list_limits)
+    # Sort limits by telescope and year
+    df_limits = pd.DataFrame(list_limits).sort_values(by=['telescope', 'year'])
     return df_limits
 
 @st.cache_data
@@ -128,46 +129,44 @@ def main():
     
     # Sidebar for limit and theory selection
     with st.sidebar:
-        
-        # Load existing limits
-        if 'df_limits' not in st.session_state:
-            df_limits = load_limits()
-        
-        # Upload own limits
+
+        # Upload own limits, each with its own checkbox (keyed by the file, in case two share a name)
         with st.container(border=True):
             st.markdown('<div class="app-section-title">Upload your own data</div>', unsafe_allow_html=True)
-            uploaded_limits = st.file_uploader("For data protection, hover over info icon", type=['yaml'], 
+            uploaded_limits = st.file_uploader("For data protection, hover over info icon", type=['yaml'],
                                                  help="""
-                                                 Uploaded datasets are stored in-memory on the server for processing during your session. 
-                                                 They are not saved anywhere permanently, and not accessible to any other app users. 
-                                                 Only the main author (Jiten Dhandha) has access to the server logs, 
+                                                 Uploaded datasets are stored in-memory on the server for processing during your session.
+                                                 They are not saved anywhere permanently, and not accessible to any other app users.
+                                                 Only the main author (Jiten Dhandha) has access to the server logs,
                                                  which do not display the contents of uploaded files.
                                                  """,
                                                  accept_multiple_files=True)
+            list_uploads = []
             for uploaded_limit in uploaded_limits:
                 try:
                     user_limit = load_uploaded_limit(uploaded_limit)
-                    st.success(f"Successfully loaded dataset: {user_limit.author}{user_limit.year}")
-                    df_limits = pd.concat([
-                        df_limits,
-                        pd.DataFrame([{
-                            'fname': f"{user_limit.author}{user_limit.year}" if 'HERA' not in user_limit.author else f'HERA{user_limit.year}',
-                            'telescope': user_limit.telescope,
-                            'year': user_limit.year,
-                            'doi': user_limit.doi,
-                            'limit': user_limit,
-                            'checkbox': None
-                        }])
-                    ])
+                    fname = f"{user_limit.author}{user_limit.year}" if 'HERA' not in user_limit.author else f'HERA{user_limit.year}'
+                    with st.container(horizontal=True, gap="xsmall"):
+                        checkbox = st.checkbox(fname, value=False, key=f"upload_{uploaded_limit.file_id}")
+                        if user_limit.doi: # Add DOI link if available
+                            st.markdown(f"<a href='https://doi.org/{user_limit.doi}' target='_blank' style='text-decoration: none;'>🔗</a>",
+                                        unsafe_allow_html=True)
+                    list_uploads.append({
+                        'fname': fname,
+                        'telescope': user_limit.telescope,
+                        'year': user_limit.year,
+                        'doi': user_limit.doi,
+                        'limit': user_limit,
+                        'checkbox': checkbox
+                    })
                 except Exception as e:
                     st.error(f"Failed to load dataset: {e}")
-                
-        # Sort limits by telescope and year
-        df_limits = df_limits.sort_values(by=['telescope', 'year']).reset_index(drop=True)
+            df_uploads = pd.DataFrame(list_uploads)
 
         # Limit selection checkboxes, grouped by telescope
         with st.container(border=True):
             st.markdown('<div class="app-section-title">Observational limits</div>', unsafe_allow_html=True)
+            df_limits = load_limits()
             with st.container(horizontal=True, gap="xsmall"):
                 st.markdown("Select/Deselect all")
                 select_all = st.checkbox("", value=False, key="select_all")
@@ -224,11 +223,11 @@ def main():
         y_axis = st.radio(
             "$y$ axis:", 
             options=['delta_sq', 'power'],
-            format_func=lambda x: 'Dimensionless $\Delta^2(k)$' if x=='delta_sq' else 'Power $P(k)$',
+            format_func=lambda x: r'Dimensionless $\Delta^2(k)$' if x=='delta_sq' else 'Power $P(k)$',
         )
         lowest_only = st.toggle("Show only lowest limits per $z$-bin", value=False)
         z_range = st.slider("$z$ range", min_value=5.0, max_value=30.0, value=(5.0,30.0), step=0.1)
-        log_k_range = st.slider("$\log(k)$ range", min_value=-3.0, max_value=2.0, value=(-3.0,2.0), step=0.1)
+        log_k_range = st.slider(r"$\log(k)$ range", min_value=-3.0, max_value=2.0, value=(-3.0,2.0), step=0.1)
         year_range = st.slider("Year range", min_value=2010, max_value=2030, value=(2010,2030), step=1)
         # Theories are shown at one redshift when plotted against k, and at one k against z
         theory_z, theory_k = 8.0, 0.25
@@ -249,6 +248,9 @@ def main():
             st.warning(f"Invalid plot_kwargs_dict: {e}")
             plot_kwargs_dict = {}
     
+    # Add the uploaded limits after the known ones
+    df_limits = pd.concat([df_limits, df_uploads], ignore_index=True)
+
     # Cut the ticked limits down to what is plotted (None if unticked or nothing is left)
     k_range = (10**log_k_range[0], 10**log_k_range[1])
     df_limits['plotted'] = [select_data(row['limit'], z_range, k_range, year_range, lowest_only) if row['checkbox'] else None
