@@ -1,4 +1,4 @@
-eor-limits @ git+https://github.com/EoRImaging/eor_limits@16013e0962d289671ae09a4d2900c45732c1620c
+ps21cm-limits @ git+https://github.com/EoRImaging/ps21cm-limits@v1.0.0
 matplotlib
 numpy
 pandas

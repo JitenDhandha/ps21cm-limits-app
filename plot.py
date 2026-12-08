@@ -2,11 +2,11 @@ import numpy as np
 import matplotlib as mpl
 import plotly.express as px
 import plotly.graph_objects as go
-import eor_limits
+import ps21cm_limits
 
-KNOWN_LIMITS = sorted((eor_limits.load_limit_data(name) for name in eor_limits.KNOWN_LIMITS),
+KNOWN_LIMITS = sorted((ps21cm_limits.load_limit_data(name) for name in ps21cm_limits.KNOWN_LIMITS),
                 key=lambda limit: (limit.telescope, limit.year, limit.author))
-KNOWN_THEORIES = [eor_limits.load_theory_model(name) for name in eor_limits.KNOWN_THEORIES]
+KNOWN_THEORIES = [ps21cm_limits.load_theory_model(name) for name in ps21cm_limits.KNOWN_THEORIES]
 TELESCOPE_MARKERS = {
     'AARTFAAC': 'triangle-down',
     'GMRT': 'star',

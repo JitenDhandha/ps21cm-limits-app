@@ -3,14 +3,14 @@ from pathlib import Path
 import streamlit as st
 import pandas as pd
 import plot
-import eor_limits
+import ps21cm_limits
 import config
 
 @st.cache_data
 def load_limits():
     list_limits = []
-    for name in eor_limits.KNOWN_LIMITS:
-        limit = eor_limits.load_limit_data(name)
+    for name in ps21cm_limits.KNOWN_LIMITS:
+        limit = ps21cm_limits.load_limit_data(name)
         list_limits.append({
             'fname': f"{limit.author}{limit.year}" if 'HERA' not in limit.author else f'HERA{limit.year}',
             'telescope': limit.telescope,
@@ -26,8 +26,8 @@ def load_limits():
 @st.cache_data
 def load_theories():
     list_theories = []
-    for name in eor_limits.KNOWN_THEORIES:
-        theory = eor_limits.load_theory_model(name)
+    for name in ps21cm_limits.KNOWN_THEORIES:
+        theory = ps21cm_limits.load_theory_model(name)
         list_theories.append({
             'paper': f"{theory.author} {theory.year}",
             'model': theory.telescope,
@@ -39,11 +39,11 @@ def load_theories():
     return df_theories
 
 def load_uploaded_limit(uploaded_file):
-    # eor_limits loads limits from files, so write the upload to a temporary one
+    # ps21cm_limits loads limits from files, so write the upload to a temporary one
     with tempfile.TemporaryDirectory() as tmp_dir:
         path = Path(tmp_dir) / Path(uploaded_file.name).name
         path.write_bytes(uploaded_file.getvalue())
-        return eor_limits.load_limit_data(path)
+        return ps21cm_limits.load_limit_data(path)
 
 def select_data(dataset, z_range, k_range, year_range, lowest_only=False):
     if dataset.year is not None and not year_range[0] <= dataset.year <= year_range[1]:
