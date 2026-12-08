@@ -181,7 +181,7 @@ def main():
             options=['delta_sq', 'power'],
             format_func=lambda x: r'Dimensionless $\Delta^2(k)$' if x=='delta_sq' else 'Power $P(k)$',
         )
-        lowest_only = st.toggle("Show only lowest limits per $z$-bin", value=False)
+        lowest_only = st.toggle("Show lowest per $z$-bin", value=False)
         z_range = st.slider("$z$ range", min_value=5.0, max_value=30.0, value=(5.0,30.0), step=0.1)
         log_k_range = st.slider(r"$\log(k)$ range", min_value=-3.0, max_value=2.0, value=(-3.0,2.0), step=0.1)
         year_range = st.slider("Year range", min_value=2010, max_value=2030, value=(2010,2030), step=1)

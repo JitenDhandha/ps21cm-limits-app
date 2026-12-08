@@ -19,6 +19,8 @@ TELESCOPE_MARKERS = {
 }
 LIMIT_COLORS = px.colors.qualitative.Vivid
 THEORY_COLORS = px.colors.qualitative.Bold
+NU_21CM = 1420.405751768 # MHz
+FREQUENCY_TICKS = [50, 60, 70, 80, 100, 120, 150, 200] # MHz
 
 def _gradient_colors(base_color, n, light=1.5, dark=0.5):
     rgb = np.array(px.colors.unlabel_rgb(base_color)) / 255 if base_color.startswith('rgb') else np.array(mpl.colors.to_rgb(base_color))
@@ -89,22 +91,39 @@ def plot(limits,
     
     # Axis titles use Plotly's HTML formatting with a serif font, to look like LaTeX
     title_font = dict(family='Times New Roman, Times, serif', size=16)
+    exp_tick_font = dict(title_font, size=12)
+    lin_tick_font = dict(title_font, size=15)
     fig.update_layout(
         xaxis = dict(
-            type='log' if x_axis_log else 'linear', exponentformat='power', dtick=1 if x_axis_log else None, # one tick per decade on log axes
-            title=dict(text='<i>k</i> [<i>h</i> Mpc<sup>−1</sup>]' if x_axis == 'k' else 'Redshift <i>z</i>', font=title_font),
+            type='log' if x_axis_log else 'linear', 
+            exponentformat='power', 
+            dtick=1 if x_axis_log else None, # one tick per decade on log axes
+            tickfont=exp_tick_font if x_axis_log else lin_tick_font,
+            title=dict(text='<i>k</i> [<i>h</i> Mpc<sup>-1</sup>]' if x_axis == 'k' else 'Redshift <i>z</i>', font=title_font),
         ),
         yaxis = dict(
-            type='log', exponentformat='power', dtick=1,
-            title=dict(text='Δ<sub>21</sub><sup>2</sup> [mK<sup>2</sup>]' if y_axis == 'delta_sq' else '<i>P</i><sub>21</sub> [mK<sup>2</sup> <i>h</i><sup>−3</sup> Mpc<sup>3</sup>]',
-                       font=title_font),
+            type='log', 
+            exponentformat='power', 
+            dtick=1, 
+            tickfont=exp_tick_font,
+            title=dict(text='Δ<sub>21</sub><sup>2</sup> [mK<sup>2</sup>]' if y_axis == 'delta_sq' else '<i>P</i><sub>21</sub> [mK<sup>2</sup> <i>h</i><sup>-3</sup> Mpc<sup>3</sup>]',
+            font=title_font),
         ),
         showlegend=show_legend,
         legend=dict(
             font=dict(size=10),
         )
     )
+    # Custom template for when hovering over a trace
     fig.for_each_trace(lambda trace: trace.update(hovertemplate='(%{x}, %{y})  <span style="color:' + trace.line.color + '">%{fullData.name}</span><extra></extra>'))
+    if x_axis == 'z':
+        # Frequency axis with empty trace
+        fig.add_trace(go.Scatter(x=[], y=[], xaxis='x2', showlegend=False))
+        fig.update_layout(xaxis2 = dict(
+            type=fig.layout.xaxis.type, overlaying='x', matches='x', side='top', tickmode='array',
+            tickvals=[NU_21CM/nu - 1 for nu in FREQUENCY_TICKS], ticktext=FREQUENCY_TICKS, tickfont=lin_tick_font,
+            title=dict(text='Frequency <i>ν</i> [MHz]', font=title_font),
+        ))
     return fig
 
 def _plot_dataset(fig, dataset, color, plot_kwargs_dict, plot_type,
